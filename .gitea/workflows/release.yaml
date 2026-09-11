@@ -1,0 +1,51 @@
+# Release artifact off vX.Y.Z tags: the Helm chart → the gitea package
+# registry as an OCI artifact (oci://gitea.zen.lofi/sfi/helm-umami).
+# Chart-only repo — Umami ships its own upstream image, so there is no
+# image job here.
+#
+# Cut a release with `just tag X.Y.Z` from the repo root — it validates
+# semver, refuses unless HEAD is exactly the gitea remote's main, and
+# pushes the tag that triggers this workflow.
+#
+# Versioning: chart version = ${TAG#v}, stamped at `helm package` time
+# over the 0.0.0-dev placeholder in Chart.yaml. appVersion is NOT stamped:
+# it is the pinned upstream Umami release, tracked in Chart.yaml and bumped
+# deliberately with a chart release.
+name: release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+env:
+  REGISTRY: gitea.zen.lofi
+
+jobs:
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: v4.1.3
+
+      # helm talks to the registry directly (no docker daemon), so the
+      # step-ca trust that docker gets from the runner's certs.d mount does
+      # not apply — pass the lab root CA explicitly. .gitea/step-ca-root.pem
+      # is a copy of fleet/infrastructure/configs/step-ca-root.pem in the
+      # deployments repo.
+      - name: Package and push chart
+        env:
+          TAG: ${{ gitea.ref_name }}
+          OWNER: ${{ gitea.repository_owner }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          CA=.gitea/step-ca-root.pem
+          helm registry login "$REGISTRY" --ca-file "$CA" \
+              --username "${{ gitea.actor }}" --password-stdin \
+              <<< "${{ secrets.REGISTRY_TOKEN }}"
+          helm package . --version "$VERSION" -d dist
+          helm push "dist/helm-umami-$VERSION.tgz" \
+              "oci://$REGISTRY/$OWNER" --ca-file "$CA"
