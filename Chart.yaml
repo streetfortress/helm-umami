@@ -1,0 +1,29 @@
+# Helm chart for Umami (https://umami.is) — self-hostable web analytics.
+# Umami ships its own upstream image; this repo is chart-only. Published
+# from CI to an OCI registry (.gitea/workflows/release.yaml) — cut a
+# release with `just tag X.Y.Z`.
+#
+# Scope: Deployment + Service (plus an optional HTTPRoute for
+# self-contained installs). The database is deliberately out of scope:
+# bring a PostgreSQL instance and hand the chart its connection string
+# via an existing Secret (see values.yaml `existingSecret`).
+apiVersion: v2
+name: helm-umami
+description: Umami — self-hostable, privacy-focused web analytics. Chart only; uses the upstream image and expects an external PostgreSQL.
+type: application
+home: https://umami.is
+sources:
+  - https://github.com/umami-software/umami
+  - https://gitea.zen.lofi/sfi/helm-umami
+keywords:
+  - analytics
+  - umami
+  - web-analytics
+# `version` is a PLACEHOLDER: the release workflow stamps it to ${TAG#v}
+# at `helm package` time — the chart's own semver, independent of the app.
+# 0.0.0-dev makes any non-stamped publish (or local render) unmistakable.
+version: 0.0.0-dev
+# `appVersion` is the pinned upstream Umami release this chart tracks and
+# defaults its image tag to. Bump it deliberately (with a chart release);
+# it is NOT stamped by CI.
+appVersion: "3.3.1"

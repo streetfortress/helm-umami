@@ -1,0 +1,60 @@
+# Umami server (upstream image). Stateless — everything lives in
+# PostgreSQL — so replicas need no coordination. The upstream entrypoint
+# applies database migrations before listening, which can take a while on
+# first boot against an empty database; the startupProbe covers that
+# window so the livenessProbe never kills a still-migrating pod.
+# Probes hit /api/heartbeat, upstream's dependency-free health endpoint
+# (also used by upstream's own docker-compose healthcheck).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "helm-umami.fullname" . }}
+  labels:
+    {{- include "helm-umami.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      {{- include "helm-umami.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "helm-umami.labels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: umami
+          image: {{ include "helm-umami.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.port }}
+          # DATABASE_URL and APP_SECRET arrive via the pre-existing Secret;
+          # see values.yaml `existingSecret` for the key contract.
+          envFrom:
+            - secretRef:
+                name: {{ .Values.existingSecret }}
+          env:
+            # The server reads PORT; explicit so values.port is the one knob.
+            - name: PORT
+              value: {{ .Values.port | quote }}
+            {{- include "helm-umami.envMap" .Values.env | trim | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /api/heartbeat
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /api/heartbeat
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/heartbeat
+              port: http
+            periodSeconds: 20
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}

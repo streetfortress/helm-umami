@@ -1,0 +1,13 @@
+# Patterns to ignore when packaging the chart. The chart lives at the repo
+# root, so repo-level files (CI, release tooling, the seeding contract) are
+# excluded here; README.md is deliberately packaged so the OCI artifact is
+# self-documenting.
+.git/
+.gitea/
+justfile
+secrets.contract.yaml
+dist/
+.DS_Store
+*.swp
+*.tmp
+*~

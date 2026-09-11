@@ -1,0 +1,65 @@
+# Default values for the helm-umami chart.
+#
+# Secrets never live here: runtime credentials (DATABASE_URL, APP_SECRET)
+# come from a pre-existing Kubernetes Secret injected via envFrom — see
+# `existingSecret` below and secrets.contract.yaml in the chart repo for
+# the exact key contract. Non-secret, per-environment knobs are plain
+# values (see `env`).
+
+image:
+  # docker.umami.is is a pull-through proxy for ghcr.io/umami-software/umami;
+  # either host serves the same digests. Since Umami v3, image tags are plain
+  # versions ("3.3.1") — the v2-era "postgresql-" flavor prefix is gone and
+  # PostgreSQL is the supported database.
+  registry: docker.umami.is
+  repository: umami-software/umami
+  # Empty = Chart.appVersion, the upstream Umami release this chart is
+  # pinned to. Override to run a different Umami version without waiting
+  # for a chart release.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Name of a pre-existing Secret in the release namespace, injected into the
+# container via envFrom. Required keys:
+#   DATABASE_URL  postgresql://<user>:<password>@<host>:5432/<db>
+#   APP_SECRET    a random string unique to the installation
+# The chart deliberately never creates this Secret — ship it with your
+# secrets tooling (SOPS, external-secrets, ...). With the default name and
+# no Secret present, pods stay in CreateContainerConfigError (a legible
+# failure) instead of crash-looping on a missing DATABASE_URL.
+existingSecret: umami-env
+
+# Umami is stateless (all state is in PostgreSQL), so replicas scale without
+# coordination. Each pod runs the upstream entrypoint, which applies
+# database migrations before serving; 1 is a safe default.
+replicas: 1
+
+# Container port; the Deployment sets the PORT env from this value, so this
+# is the one knob.
+port: 3000
+
+# Non-secret environment variables, rendered verbatim into the container
+# (sorted by key). Explicit entries here win over `existingSecret` keys on
+# collision. See https://docs.umami.is/docs/environment-variables — e.g.:
+#   DISABLE_TELEMETRY: "1"        # opt out of anonymous telemetry
+#   TRACKER_SCRIPT_NAME: "u"      # serve the tracker under a custom name
+#   CLIENT_IP_HEADER: "X-Real-IP" # honor a proxy-supplied client IP
+env: {}
+
+resources: {}
+
+httpRoute:
+  # Off by default: the SFI fleet convention keeps HTTPRoutes beside the
+  # Gateway listener definitions in the fleet repo. Enable for a
+  # self-contained install (Gateway API required).
+  enabled: false
+  hostnames: []
+  parentRef:
+    name: homelab
+    namespace: traefik
+    sectionName: ""
+
+# Standard helm-create overrides; useful when the chart name would make for
+# awkward resource names (e.g. set fullnameOverride: umami).
+nameOverride: ""
+fullnameOverride: ""
