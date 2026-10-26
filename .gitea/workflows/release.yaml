@@ -1,5 +1,5 @@
 # Release artifact off vX.Y.Z tags: the Helm chart → the gitea package
-# registry as an OCI artifact (oci://gitea.zen.lofi/sfi/helm-umami).
+# registry as an OCI artifact (oci://forge.streetfortress.cloud/sfi/helm-umami).
 # Chart-only repo — Umami ships its own upstream image, so there is no
 # image job here.
 #
@@ -18,7 +18,7 @@ on:
     tags: ['v*.*.*']
 
 env:
-  REGISTRY: gitea.zen.lofi
+  REGISTRY: forge.streetfortress.cloud
 
 jobs:
   chart:
@@ -32,19 +32,19 @@ jobs:
 
       # helm talks to the registry directly (no docker daemon), so the
       # step-ca trust that docker gets from the runner's certs.d mount does
-      # not apply — pass the lab root CA explicitly. .gitea/step-ca-root.pem
-      # is a copy of fleet/infrastructure/configs/step-ca-root.pem in the
-      # deployments repo.
+      # not apply — pass the root CA explicitly. ca-root.pem at the repo root
+      # is the estate root (sfi/production nixos/certs/ca-root.pem): it
+      # signs the forge's certificate.
       - name: Package and push chart
         env:
-          TAG: ${{ gitea.ref_name }}
-          OWNER: ${{ gitea.repository_owner }}
+          TAG: ${{ github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
           VERSION="${TAG#v}"
-          CA=.gitea/step-ca-root.pem
+          CA=ca-root.pem
           helm registry login "$REGISTRY" --ca-file "$CA" \
-              --username "${{ gitea.actor }}" --password-stdin \
+              --username "${{ github.actor }}" --password-stdin \
               <<< "${{ secrets.REGISTRY_TOKEN }}"
           helm package . --version "$VERSION" -d dist
           helm push "dist/helm-umami-$VERSION.tgz" \
