@@ -26,4 +26,4 @@ version: 0.0.0-dev
 # `appVersion` is the pinned upstream Umami release this chart tracks and
 # defaults its image tag to. Bump it deliberately (with a chart release);
 # it is NOT stamped by CI.
-appVersion: "3.3.1"
+appVersion: "3.5.1"
