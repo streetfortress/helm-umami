@@ -1,13 +1,22 @@
 # helm-umami
 
 A Helm chart for [Umami](https://umami.is), the self-hostable, privacy-focused
-web analytics platform. Umami has no official chart; this one deploys the
+web analytics platform. Umami has no official chart, so this one deploys the
 upstream image (`docker.umami.is/umami-software/umami`) unmodified.
 
-Deliberately small: a Deployment, a Service, and an optional Gateway API
-HTTPRoute. The database is out of scope — bring a PostgreSQL instance
-(Umami v3 supports PostgreSQL only) and hand the chart its connection
+This chart is deliberately small: 
+- a Deployment
+- a Service
+- an optional Gateway API HTTPRoute
+
+The database is out of scope — bring a PostgreSQL instance, and give the chart its connection
 string via a pre-existing Secret.
+
+---
+
+This repo was primarily created with [AI tools](https://github.com/streetfortress/ai-disclosure), but reviewed by human(s) and used by SFI internally. Please file an issue on github if you encounter a problem or want to request a change.
+
+---
 
 ## Quickstart
 
