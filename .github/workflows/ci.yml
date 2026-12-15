@@ -1,0 +1,26 @@
+# CI for the GitHub mirror: lint and render the chart on push to main and
+# on every pull request. forge.streetfortress.cloud/oss/helm-umami runs the
+# same checks on every branch push via .gitea/workflows/ci.yaml; this file
+# exists so a pull request against the mirror — the only way an outside
+# contributor can send a change — gets a check too. `just check` runs the
+# same commands locally.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: azure/setup-helm@v4
+        with:
+          version: v4.1.3
+      - run: |
+          set -euo pipefail
+          helm lint --strict .
+          helm template umami . >/dev/null
+          helm template umami . --set httpRoute.enabled=true | grep -q '^kind: HTTPRoute$'

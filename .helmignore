@@ -1,11 +1,13 @@
 # Patterns to ignore when packaging the chart. The chart lives at the repo
-# root, so repo-level files (CI, release tooling, the seeding contract) are
-# excluded here; README.md is deliberately packaged so the OCI artifact is
-# self-documenting.
-.git/
+# root, so repo-level files (CI, release tooling, the registry CA) are
+# excluded here. README.md is deliberately packaged so the OCI artifact is
+# self-documenting, and forts.contract.yaml is deliberately packaged so the
+# `fort` CLI finds it at the chart root (sfi/staging#68).
+.git
 .gitea/
+.github/
 justfile
-secrets.contract.yaml
+ca-root.pem
 dist/
 .DS_Store
 *.swp

@@ -1,7 +1,12 @@
 # Helm chart for Umami (https://umami.is) — self-hostable web analytics.
 # Umami ships its own upstream image; this repo is chart-only. Published
-# from CI to an OCI registry (.gitea/workflows/release.yaml) — cut a
-# release with `just tag X.Y.Z`.
+# from CI to two OCI registries (.gitea/workflows/release.yaml for the forge,
+# .github/workflows/release.yml for ghcr.io via the GitHub mirror) — cut a
+# release with `just tag X.Y.Z`. Every push also publishes a preview chart
+# to the forge (.gitea/workflows/chart-preview.yaml).
+#
+# forts.contract.yaml at the chart root ships inside the tarball: it is
+# what the `fort` CLI reads (sfi/forts); helm never does.
 #
 # Scope: Deployment + Service (plus an optional HTTPRoute for
 # self-contained installs). The database is deliberately out of scope:
@@ -14,7 +19,8 @@ type: application
 home: https://umami.is
 sources:
   - https://github.com/umami-software/umami
-  - https://gitea.zen.lofi/sfi/helm-umami
+  - https://forge.streetfortress.cloud/oss/helm-umami
+  - https://github.com/streetfortress/helm-umami
 keywords:
   - analytics
   - umami

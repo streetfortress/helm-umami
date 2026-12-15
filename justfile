@@ -7,11 +7,19 @@ template:
 
 # What CI runs on every push (.gitea/workflows/ci.yaml): strict lint, then
 # a render with defaults and one with the optional HTTPRoute enabled, so
-# every template is exercised.
+# every template is exercised. Then the publish workflows' gate: a
+# `helm package` into a temp dir, and the tarball must carry
+# forts.contract.yaml at the chart root (sfi/staging#68 found 0.1.2
+# without it, because .helmignore dropped the old file).
 check: lint
+    #!/usr/bin/env bash
+    set -euo pipefail
     helm template umami . > /dev/null
     helm template umami . --set httpRoute.enabled=true | grep -q '^kind: HTTPRoute$'
-    @echo "ok: lint + template (default, httpRoute.enabled=true)"
+    dist=$(mktemp -d); trap 'rm -rf "$dist"' EXIT
+    helm package . --version 0.0.0-check -d "$dist" > /dev/null
+    tar tzf "$dist/helm-umami-0.0.0-check.tgz" | grep -qx 'helm-umami/forts.contract.yaml'
+    echo "ok: lint + template (default, httpRoute.enabled=true) + package carries forts.contract.yaml"
 
 # Release
 # Tag HEAD and push the tag to the forge remote. Accepts "1.2.3" or

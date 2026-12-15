@@ -2,7 +2,7 @@
 #
 # Secrets never live here: runtime credentials (DATABASE_URL, APP_SECRET)
 # come from a pre-existing Kubernetes Secret injected via envFrom — see
-# `existingSecret` below and secrets.contract.yaml in the chart repo for
+# `existingSecret` below and forts.contract.yaml at the chart root for
 # the exact key contract. Non-secret, per-environment knobs are plain
 # values (see `env`).
 

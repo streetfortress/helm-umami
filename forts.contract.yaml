@@ -1,0 +1,40 @@
+# forts.contract.yaml — what this chart needs from any environment.
+# NON-SECRET; ships at the chart root inside the tarball. Schema:
+# sfi/forts docs/reference/contracts.md (contract v1).
+#
+# Helm never reads this file: only templates/ is rendered and only crds/
+# is installed, so a plain `helm install` ignores it. It is for the
+# `fort` CLI, which renders a fort's route, Secret inventory and
+# platform tenant from it (sfi/forts). Non-fort users can ignore it;
+# the same contract in prose is values.yaml `existingSecret`.
+contract: v1
+
+# The one Secret the chart consumes. The chart never creates it:
+# `existingSecret` (default umami-env) names it, envFrom injects it.
+secret:
+  values: existingSecret
+  keys:
+    # Umami v3 takes a single PostgreSQL connection string. The chart has
+    # no database.* values to carry the endpoint separately, so the whole
+    # DSN composes from the postgres tenant's outputs; the layer that
+    # renders the tenant resolves them (the core writes the template
+    # verbatim into the inventory and reports it).
+    DATABASE_URL: {template: "postgresql://${postgres.db.user}:${postgres.db.password}@${postgres.db.host}:${postgres.db.port}/${postgres.db.name}"}
+    # Secures auth tokens; unique per installation. Rotation signs every
+    # session out, so it is deliberate, never casual.
+    APP_SECRET: {generate: hex32}
+
+# Platform services the app consumes — the apps layer renders them.
+# No `wire:` block: the chart has no values for host/port (the DSN
+# above carries the endpoint), and Umami needs no extensions.
+requires:
+  postgres:
+    db: {}
+
+# The backend the fleet routes to. The Service is the chart's fullname:
+# a release named `umami` with the chart's name `helm-umami` renders
+# umami-helm-umami, so a fort sets `fullnameOverride: umami` (the SFI
+# forts do) to match this block.
+http:
+  service: umami
+  port: 3000

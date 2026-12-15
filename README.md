@@ -17,9 +17,14 @@ kubectl -n umami create secret generic umami-env \
   --from-literal=DATABASE_URL='postgresql://umami:<password>@<host>:5432/umami' \
   --from-literal=APP_SECRET="$(openssl rand -base64 32)"
 
-helm install umami oci://gitea.zen.lofi/sfi/helm-umami \
+helm install umami oci://ghcr.io/streetfortress/charts/helm-umami \
   --namespace umami --set fullnameOverride=umami
 ```
+
+The chart is published to two registries from the same tag:
+`oci://ghcr.io/streetfortress/charts/helm-umami` (public, from the GitHub
+mirror) and `oci://forge.streetfortress.cloud/oss/helm-umami` (the SFI
+forge, which also carries per-commit preview charts; see Releasing).
 
 The first boot applies Umami's database migrations before the server starts
 listening; the chart's startup probe allows up to three minutes for this.
@@ -37,9 +42,15 @@ The chart never creates or templates secrets. `existingSecret` (default
 | `DATABASE_URL` | `postgresql://<user>:<password>@<host>:5432/<db>` |
 | `APP_SECRET` | A random string unique to the installation; secures auth tokens |
 
+If the Secret is missing, pods stay in `CreateContainerConfigError` until
+it appears.
+
 The same contract is captured machine-readably in
-[`secrets.contract.yaml`](secrets.contract.yaml). If the Secret is missing,
-pods stay in `CreateContainerConfigError` until it appears.
+[`forts.contract.yaml`](forts.contract.yaml), which ships at the chart root
+inside the tarball. It is read by the [`fort`](https://github.com/streetfortress/forts)
+CLI, which renders a fleet member's HTTPRoute, Secret inventory and
+PostgreSQL tenant from it. Helm itself never reads the file (only
+`templates/` is rendered), so a plain `helm install` is unaffected by it.
 
 A worked example pairing this chart with a [CloudNativePG](https://cloudnative-pg.io)
 cluster and a SOPS-encrypted Secret lives in the SFI fleet repo.
@@ -74,10 +85,23 @@ tag to), bumped deliberately in `Chart.yaml`. Health probes use upstream's
 
 `just check` runs what CI runs on every push (`.gitea/workflows/ci.yaml`):
 `helm lint --strict`, then a render with defaults and one with
-`httpRoute.enabled=true`. The `ci / lint` context is the status check for `main`'s
-branch protection.
+`httpRoute.enabled=true`, then a `helm package` that confirms
+`forts.contract.yaml` rides in the tarball. The `ci / lint` context is the
+status check for `main`'s branch protection. The GitHub mirror runs the same
+checks on pull requests (`.github/workflows/ci.yml`).
 
 ## Releasing
 
-`just tag X.Y.Z` tags HEAD and pushes the tag; CI packages the chart with
-that version and pushes it to `oci://gitea.zen.lofi/sfi/helm-umami`.
+`just tag X.Y.Z` tags HEAD and pushes the tag to the forge. Two workflows
+package the chart with that version: `.gitea/workflows/release.yaml` pushes
+it to `oci://forge.streetfortress.cloud/oss/helm-umami`, and, once the tag
+reaches the GitHub mirror, `.github/workflows/release.yml` pushes it to
+`oci://ghcr.io/streetfortress/charts/helm-umami` and publishes a GitHub
+Release whose notes are the commit subjects since the previous tag.
+
+Every pull request and every push to `main` also publishes an immutable
+preview chart to the forge (`.gitea/workflows/chart-preview.yaml`):
+`0.0.0-pr.<N>.<run>.g<sha>` for a PR, `0.0.0-main.<run>.g<sha>` for `main`.
+`0.0.0-` sorts below every release, so no version pin picks one up by
+accident; a fleet member follows a line with `fort add --follow-pr N` or
+`--follow-main`.
