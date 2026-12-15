@@ -1,0 +1,49 @@
+# PR-time gate: lint and render the chart on every branch push, so main's
+# protection rule has a status check to require (#2). The release workflow
+# fires on version tags only and reports nothing on a PR head commit.
+#
+# Status check contexts take the form `<workflow> / <job> (<event>)`;
+# protection takes a glob, so `ci / lint *` covers every event suffix.
+# Require the context only after this workflow has reported at least once
+# (sfi/knowledge security/repo-governance.md, "Never Invent a Status Check
+# Context"): a context no run reports blocks every merge, permanently.
+#
+# Triggers on push rather than pull_request, like the rest of the fleet:
+# a push to a PR's head branch is what Gitea attaches the status to, and
+# one trigger means one run per commit.
+#
+# `just check` runs the same commands locally. ct (chart-testing) is not
+# used: the chart lives at the repo root, not under charts/, and ct's
+# version-bump check fights the 0.0.0-dev placeholder that the release
+# workflow stamps over.
+name: ci
+
+on:
+  push:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      # Same helm pin as release.yaml, so lint sees what `helm package` sees.
+      - uses: azure/setup-helm@v4
+        with:
+          version: v4.1.3
+
+      - name: Lint
+        run: helm lint --strict .
+
+      # Render with defaults, then with the optional HTTPRoute, so every
+      # template in the chart is exercised. Output goes to a file (not
+      # /dev/null) so a failed render leaves nothing half-printed in the log
+      # and the resource kinds can be listed as a human-readable receipt.
+      - name: Template
+        run: |
+          set -euo pipefail
+          helm template umami . > /tmp/default.yaml
+          helm template umami . --set httpRoute.enabled=true > /tmp/httproute.yaml
+          echo "default:"; grep -E '^kind:' /tmp/default.yaml
+          echo "httpRoute.enabled=true:"; grep -E '^kind:' /tmp/httproute.yaml
+          grep -q '^kind: HTTPRoute$' /tmp/httproute.yaml

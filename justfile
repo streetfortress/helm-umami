@@ -1,9 +1,17 @@
 # Local checks (mirror what a consumer or CI would run).
 lint:
-    helm lint .
+    helm lint --strict .
 
 template:
     helm template umami .
+
+# What CI runs on every push (.gitea/workflows/ci.yaml): strict lint, then
+# a render with defaults and one with the optional HTTPRoute enabled, so
+# every template is exercised.
+check: lint
+    helm template umami . > /dev/null
+    helm template umami . --set httpRoute.enabled=true | grep -q '^kind: HTTPRoute$'
+    @echo "ok: lint + template (default, httpRoute.enabled=true)"
 
 # Release
 # Tag HEAD for release and push the tag to the internal gitea remote — the

@@ -70,6 +70,13 @@ the upstream Umami release the chart is pinned to (and defaults its image
 tag to), bumped deliberately in `Chart.yaml`. Health probes use upstream's
 `/api/heartbeat` endpoint.
 
+## Checks
+
+`just check` runs what CI runs on every push (`.gitea/workflows/ci.yaml`):
+`helm lint --strict`, then a render with defaults and one with
+`httpRoute.enabled=true`. The `ci / lint` context is the status check for `main`'s
+branch protection.
+
 ## Releasing
 
 `just tag X.Y.Z` tags HEAD and pushes the tag; CI packages the chart with
