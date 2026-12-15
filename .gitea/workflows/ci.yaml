@@ -1,6 +1,8 @@
 # PR-time gate: lint and render the chart on every branch push, so main's
-# protection rule has a status check to require (#2). The release workflow
-# fires on version tags only and reports nothing on a PR head commit.
+# protection rule has a status check to require (#2). No artifacts leave
+# this workflow. The chart is published from the GitHub mirror only
+# (.github/workflows/release.yml → ghcr.io), off version tags, the model of
+# oss/s3-exporter; the forge runs checks and nothing else.
 #
 # Status check contexts take the form `<workflow> / <job> (<event>)`;
 # protection takes a glob, so `ci / lint *` covers every event suffix.
@@ -27,7 +29,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      # Same helm pin as release.yaml, so lint sees what `helm package` sees.
+      # Same helm pin as .github/workflows/release.yml, so lint sees what
+      # `helm package` sees.
       - uses: azure/setup-helm@v4
         with:
           version: v4.1.3
@@ -47,3 +50,13 @@ jobs:
           echo "default:"; grep -E '^kind:' /tmp/default.yaml
           echo "httpRoute.enabled=true:"; grep -E '^kind:' /tmp/httproute.yaml
           grep -q '^kind: HTTPRoute$' /tmp/httproute.yaml
+
+      # The publish gate, run here too so a PR that drops the contract fails
+      # before it merges: forts.contract.yaml must ride in the tarball
+      # (sfi/staging#68 found 0.1.2 without it).
+      - name: Package
+        run: |
+          set -euo pipefail
+          NAME=$(sed -n 's/^name: //p' Chart.yaml)
+          helm package . --version 0.0.0-check -d dist
+          tar tzf "dist/$NAME-0.0.0-check.tgz" | grep -qx "$NAME/forts.contract.yaml"

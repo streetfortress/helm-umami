@@ -21,10 +21,9 @@ helm install umami oci://ghcr.io/streetfortress/charts/helm-umami \
   --namespace umami --set fullnameOverride=umami
 ```
 
-The chart is published to two registries from the same tag:
-`oci://ghcr.io/streetfortress/charts/helm-umami` (public, from the GitHub
-mirror) and `oci://forge.streetfortress.cloud/oss/helm-umami` (the SFI
-forge, which also carries per-commit preview charts; see Releasing).
+The chart is published to `oci://ghcr.io/streetfortress/charts/helm-umami`
+from every `vX.Y.Z` tag (see Releasing). SFI's own environments install from
+that same public artifact.
 
 The first boot applies Umami's database migrations before the server starts
 listening; the chart's startup probe allows up to three minutes for this.
@@ -87,21 +86,16 @@ tag to), bumped deliberately in `Chart.yaml`. Health probes use upstream's
 `helm lint --strict`, then a render with defaults and one with
 `httpRoute.enabled=true`, then a `helm package` that confirms
 `forts.contract.yaml` rides in the tarball. The `ci / lint` context is the
-status check for `main`'s branch protection. The GitHub mirror runs the same
-checks on pull requests (`.github/workflows/ci.yml`).
+status check for `main`'s branch protection. The forge runs checks only; it
+publishes nothing. The GitHub mirror runs the same checks on pull requests
+(`.github/workflows/ci.yml`).
 
 ## Releasing
 
-`just tag X.Y.Z` tags HEAD and pushes the tag to the forge. Two workflows
-package the chart with that version: `.gitea/workflows/release.yaml` pushes
-it to `oci://forge.streetfortress.cloud/oss/helm-umami`, and, once the tag
-reaches the GitHub mirror, `.github/workflows/release.yml` pushes it to
-`oci://ghcr.io/streetfortress/charts/helm-umami` and publishes a GitHub
-Release whose notes are the commit subjects since the previous tag.
-
-Every pull request and every push to `main` also publishes an immutable
-preview chart to the forge (`.gitea/workflows/chart-preview.yaml`):
-`0.0.0-pr.<N>.<run>.g<sha>` for a PR, `0.0.0-main.<run>.g<sha>` for `main`.
-`0.0.0-` sorts below every release, so no version pin picks one up by
-accident; a fleet member follows a line with `fort add --follow-pr N` or
-`--follow-main`.
+`just tag X.Y.Z` tags HEAD and pushes the tag to the forge. Once the tag
+reaches the GitHub mirror, `.github/workflows/release.yml` packages the chart
+with that version, pushes it to `oci://ghcr.io/streetfortress/charts/helm-umami`
+and publishes a GitHub Release whose notes are the commit subjects since the
+previous tag. This is the model of
+[s3-exporter](https://github.com/streetfortress/s3-exporter): the forge is
+the source of truth and runs the checks, GHCR is the only registry.

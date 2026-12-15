@@ -1,9 +1,9 @@
 # Helm chart for Umami (https://umami.is) — self-hostable web analytics.
 # Umami ships its own upstream image; this repo is chart-only. Published
-# from CI to two OCI registries (.gitea/workflows/release.yaml for the forge,
-# .github/workflows/release.yml for ghcr.io via the GitHub mirror) — cut a
-# release with `just tag X.Y.Z`. Every push also publishes a preview chart
-# to the forge (.gitea/workflows/chart-preview.yaml).
+# from the GitHub mirror to oci://ghcr.io/streetfortress/charts/helm-umami
+# (.github/workflows/release.yml) — cut a release with `just tag X.Y.Z`.
+# The forge runs checks only (.gitea/workflows/ci.yaml), the model of
+# oss/s3-exporter.
 #
 # forts.contract.yaml at the chart root ships inside the tarball: it is
 # what the `fort` CLI reads (sfi/forts); helm never does.
